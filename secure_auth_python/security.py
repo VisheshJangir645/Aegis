@@ -31,6 +31,13 @@ import pyotp
 # In production, inject via HashiCorp Vault Agent, AWS Secrets Manager sidecar,
 # or Kubernetes sealed secrets. The env var is a hex-encoded 32-byte key.
 # =============================================================================
+try:
+    from dotenv import load_dotenv
+    # Load .env file automatically if present
+    load_dotenv()
+except ImportError:
+    pass
+
 def _load_pepper() -> bytes:
     """
     Load the cryptographic pepper from a secure source.
@@ -43,11 +50,17 @@ def _load_pepper() -> bytes:
     """
     pepper_hex = os.environ.get("AEGIS_PEPPER")
     if not pepper_hex:
-        raise RuntimeError(
-            "CRITICAL: AEGIS_PEPPER environment variable not set. "
-            "Cannot start without pepper. Generate with: python -c "
-            "\"import secrets; print(secrets.token_hex(32))\""
-        )
+        # Auto-generate pepper for local development to prevent annoyance
+        print("WARNING: AEGIS_PEPPER environment variable not set.")
+        print("Auto-generating a secure pepper and saving it to .env...")
+        pepper_hex = secrets.token_hex(32)
+        try:
+            with open(".env", "a") as f:
+                f.write(f"\nAEGIS_PEPPER={pepper_hex}\n")
+            os.environ["AEGIS_PEPPER"] = pepper_hex
+        except Exception as e:
+            raise RuntimeError(f"Failed to auto-generate pepper: {e}")
+            
     pepper_bytes = bytes.fromhex(pepper_hex)
     if len(pepper_bytes) < 32:
         raise RuntimeError("AEGIS_PEPPER must be at least 32 bytes (64 hex chars).")
