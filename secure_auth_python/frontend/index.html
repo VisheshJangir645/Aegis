@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Aegis Authentication Framework — Security operations dashboard for real-time monitoring, analytics, OS integration status, and audit logging.">
+    <title>Aegis — Security Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- ===== SIDEBAR NAVIGATION ===== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar__brand">
+            <div class="sidebar__logo">
+                <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" width="28" height="28">
+                    <path d="M16 2L4 8v8c0 7.18 5.12 13.9 12 15.4C22.88 29.9 28 23.18 28 16V8L16 2z" fill="url(#shieldGrad)" stroke="var(--color-accent)" stroke-width="1.5"/>
+                    <path d="M12 16l3 3 5-6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <defs>
+                        <linearGradient id="shieldGrad" x1="4" y1="2" x2="28" y2="31.4">
+                            <stop stop-color="var(--color-accent)"/>
+                            <stop offset="1" stop-color="var(--color-accent-muted)"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <div class="sidebar__brand-text">
+                <span class="sidebar__title">Aegis</span>
+                <span class="sidebar__subtitle">Auth Framework</span>
+            </div>
+        </div>
+
+        <nav class="sidebar__nav" aria-label="Main navigation">
+            <button class="nav-item active" data-page="dashboard" id="nav-dashboard">
+                <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg>
+                <span>Dashboard</span>
+            </button>
+            <button class="nav-item" data-page="analytics" id="nav-analytics">
+                <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zm6-4a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zm6-3a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/></svg>
+                <span>Analytics</span>
+            </button>
+            <button class="nav-item" data-page="integration" id="nav-integration">
+                <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path fill-rule="evenodd" d="M2 5a2 2 0 012-2h12a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V5zm3.293 1.293a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 01-1.414-1.414L7.586 10 5.293 7.707a1 1 0 010-1.414zM11 12a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/></svg>
+                <span>System Integration</span>
+            </button>
+            <button class="nav-item" data-page="logs" id="nav-logs">
+                <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd"/></svg>
+                <span>Audit Logs</span>
+            </button>
+        </nav>
+
+        <div class="sidebar__footer">
+            <div class="sidebar__user" id="user-info">
+                <div class="sidebar__avatar" id="user-avatar">A</div>
+                <div class="sidebar__user-details">
+                    <span class="sidebar__user-name" id="user-name">Admin</span>
+                    <span class="sidebar__user-role" id="user-role">System Administrator</span>
+                </div>
+            </div>
+            <div class="sidebar__controls">
+                <button class="icon-btn" id="btn-toggle-role" title="Switch role view" aria-label="Switch role view">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
+                </button>
+                <button class="icon-btn" id="btn-toggle-theme" title="Toggle theme" aria-label="Toggle theme">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="main" id="main-content">
+
+        <!-- ===== PAGE: DASHBOARD ===== -->
+        <section class="page active" id="page-dashboard">
+            <header class="page__header">
+                <div>
+                    <h1 class="page__title">Security Dashboard</h1>
+                    <p class="page__desc">Real-time authentication monitoring and system health</p>
+                </div>
+                <div class="page__header-actions">
+                    <span class="live-indicator" id="live-dot"><span class="live-dot"></span> Live</span>
+                    <span class="timestamp" id="header-timestamp"></span>
+                </div>
+            </header>
+
+            <!-- Summary KPI Cards -->
+            <div class="kpi-grid" id="kpi-grid">
+                <div class="kpi-card" id="kpi-auth-success">
+                    <div class="kpi-card__icon kpi-card__icon--secure">
+                        <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                    </div>
+                    <div class="kpi-card__body">
+                        <span class="kpi-card__value" id="kpi-val-success">12,847</span>
+                        <span class="kpi-card__label">Successful Auths (24h)</span>
+                    </div>
+                    <span class="kpi-card__trend kpi-card__trend--up">+8.3%</span>
+                </div>
+                <div class="kpi-card" id="kpi-auth-failed">
+                    <div class="kpi-card__icon kpi-card__icon--warning">
+                        <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                    </div>
+                    <div class="kpi-card__body">
+                        <span class="kpi-card__value" id="kpi-val-failed">342</span>
+                        <span class="kpi-card__label">Failed Attempts (24h)</span>
+                    </div>
+                    <span class="kpi-card__trend kpi-card__trend--down">-12.1%</span>
+                </div>
+                <div class="kpi-card" id="kpi-mfa-rate">
+                    <div class="kpi-card__icon kpi-card__icon--info">
+                        <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+                    </div>
+                    <div class="kpi-card__body">
+                        <span class="kpi-card__value" id="kpi-val-mfa">94.2%</span>
+                        <span class="kpi-card__label">MFA Adoption Rate</span>
+                    </div>
+                    <span class="kpi-card__trend kpi-card__trend--up">+2.4%</span>
+                </div>
+                <div class="kpi-card" id="kpi-active-sessions">
+                    <div class="kpi-card__icon kpi-card__icon--neutral">
+                        <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/></svg>
+                    </div>
+                    <div class="kpi-card__body">
+                        <span class="kpi-card__value" id="kpi-val-sessions">1,203</span>
+                        <span class="kpi-card__label">Active Sessions</span>
+                    </div>
+                    <span class="kpi-card__trend kpi-card__trend--neutral">~0%</span>
+                </div>
+            </div>
+
+            <!-- ===== Auth Flow Panel + Event Timeline ===== -->
+            <div class="flow-timeline-row">
+                <!-- Live Auth Flow Panel -->
+                <div class="card" id="card-auth-flow">
+                    <div class="card__header">
+                        <h2 class="card__title">Live Auth Flow</h2>
+                        <span class="flow-user-badge" id="flow-active-user">Idle</span>
+                    </div>
+                    <div class="card__body">
+                        <div class="auth-flow">
+                            <div class="flow-step" id="flow-step-request">
+                                <div class="flow-step__icon">
+                                    <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
+                                </div>
+                                <span class="flow-step__label">Request</span>
+                            </div>
+                            <div class="flow-connector" id="flow-conn-1"><div class="flow-connector__line"></div></div>
+                            <div class="flow-step" id="flow-step-password">
+                                <div class="flow-step__icon">
+                                    <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+                                </div>
+                                <span class="flow-step__label">Password</span>
+                            </div>
+                            <div class="flow-connector" id="flow-conn-2"><div class="flow-connector__line"></div></div>
+                            <div class="flow-step" id="flow-step-mfa">
+                                <div class="flow-step__icon">
+                                    <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+                                </div>
+                                <span class="flow-step__label">MFA</span>
+                            </div>
+                            <div class="flow-connector" id="flow-conn-3"><div class="flow-connector__line"></div></div>
+                            <div class="flow-step" id="flow-step-result">
+                                <div class="flow-step__icon">
+                                    <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                                <span class="flow-step__label">Result</span>
+                            </div>
+                        </div>
+                        <div class="flow-detail" id="flow-detail">Waiting for authentication events…</div>
+                    </div>
+                </div>
+
+                <!-- Real-Time Event Timeline -->
+                <div class="card" id="card-event-timeline">
+                    <div class="card__header">
+                        <h2 class="card__title">Event Timeline</h2>
+                        <span class="badge badge--count" id="timeline-event-count">0</span>
+                    </div>
+                    <div class="card__body card__body--scroll" style="max-height:280px">
+                        <div class="event-timeline" id="event-timeline">
+                            <div class="timeline-empty" id="timeline-empty">
+                                <span style="color:var(--text-tertiary);font-size:0.82rem">Waiting for real-time events…</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard main grid -->
+            <div class="dashboard-grid">
+                <!-- Auth Activity Timeline -->
+                <div class="card card--wide" id="card-auth-timeline">
+                    <div class="card__header">
+                        <h2 class="card__title">Authentication Activity</h2>
+                        <div class="card__controls">
+                            <button class="chip chip--active" data-range="24h">24h</button>
+                            <button class="chip" data-range="7d">7d</button>
+                            <button class="chip" data-range="30d">30d</button>
+                        </div>
+                    </div>
+                    <div class="card__body">
+                        <canvas id="chart-auth-timeline" height="220"></canvas>
+                    </div>
+                </div>
+
+                <!-- System Health -->
+                <div class="card" id="card-system-health">
+                    <div class="card__header">
+                        <h2 class="card__title">System Health</h2>
+                        <span class="status-badge status-badge--operational" id="system-status-badge">Operational</span>
+                    </div>
+                    <div class="card__body">
+                        <div class="health-list" id="health-list">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Threat Feed -->
+                <div class="card" id="card-threat-feed">
+                    <div class="card__header">
+                        <h2 class="card__title">Threat Feed</h2>
+                        <span class="badge badge--count" id="threat-count">3</span>
+                    </div>
+                    <div class="card__body card__body--scroll">
+                        <div class="threat-list" id="threat-list">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Auth Stream -->
+                <div class="card card--wide" id="card-live-stream">
+                    <div class="card__header">
+                        <h2 class="card__title">Live Authentication Stream</h2>
+                        <button class="icon-btn" id="btn-pause-stream" title="Pause stream" aria-label="Pause stream">
+                            <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                        </button>
+                    </div>
+                    <div class="card__body">
+                        <div class="stream-table-wrap">
+                            <table class="stream-table" id="stream-table">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Event</th>
+                                        <th>User</th>
+                                        <th>Source IP</th>
+                                        <th>Factor</th>
+                                        <th>Result</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stream-tbody">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== PAGE: ANALYTICS ===== -->
+        <section class="page" id="page-analytics">
+            <header class="page__header">
+                <div>
+                    <h1 class="page__title">Security Analytics</h1>
+                    <p class="page__desc">Threat patterns, authentication trends, and security posture scoring</p>
+                </div>
+            </header>
+
+            <div class="analytics-grid">
+                <!-- Security Posture Score -->
+                <div class="card" id="card-posture-score">
+                    <div class="card__header">
+                        <h2 class="card__title">Security Posture</h2>
+                    </div>
+                    <div class="card__body card__body--center">
+                        <div class="posture-ring" id="posture-ring">
+                            <svg viewBox="0 0 140 140" class="posture-ring__svg">
+                                <circle cx="70" cy="70" r="60" class="posture-ring__bg"/>
+                                <circle cx="70" cy="70" r="60" class="posture-ring__fill" id="posture-ring-fill" stroke-dasharray="0 377"/>
+                                <text x="70" y="65" class="posture-ring__score" id="posture-score-text">0</text>
+                                <text x="70" y="82" class="posture-ring__label">/ 100</text>
+                            </svg>
+                        </div>
+                        <div class="posture-factors" id="posture-factors">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Auth Method Distribution -->
+                <div class="card" id="card-auth-methods">
+                    <div class="card__header">
+                        <h2 class="card__title">Auth Factor Distribution</h2>
+                    </div>
+                    <div class="card__body">
+                        <canvas id="chart-auth-methods" height="240"></canvas>
+                    </div>
+                </div>
+
+                <!-- Failure Analysis -->
+                <div class="card card--wide" id="card-failure-analysis">
+                    <div class="card__header">
+                        <h2 class="card__title">Failure Analysis</h2>
+                        <div class="card__controls">
+                            <button class="chip chip--active" data-range="24h">24h</button>
+                            <button class="chip" data-range="7d">7d</button>
+                        </div>
+                    </div>
+                    <div class="card__body">
+                        <canvas id="chart-failure-breakdown" height="200"></canvas>
+                    </div>
+                </div>
+
+                <!-- Lockout Heatmap -->
+                <div class="card card--wide" id="card-lockout-heatmap">
+                    <div class="card__header">
+                        <h2 class="card__title">Lockout Activity (7-day heatmap)</h2>
+                    </div>
+                    <div class="card__body">
+                        <div class="heatmap" id="heatmap-lockouts"></div>
+                        <div class="heatmap-legend">
+                            <span>0</span>
+                            <div class="heatmap-legend__gradient"></div>
+                            <span>20+</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top Blocked IPs (admin-only) -->
+                <div class="card admin-only" id="card-blocked-ips">
+                    <div class="card__header">
+                        <h2 class="card__title">Top Blocked Sources</h2>
+                        <span class="badge badge--admin">Admin</span>
+                    </div>
+                    <div class="card__body card__body--scroll">
+                        <table class="data-table" id="table-blocked-ips">
+                            <thead>
+                                <tr><th>IP Address</th><th>Attempts</th><th>Last Seen</th><th>Status</th></tr>
+                            </thead>
+                            <tbody id="blocked-ips-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Password Strength Distribution -->
+                <div class="card" id="card-password-strength">
+                    <div class="card__header">
+                        <h2 class="card__title">Password Strength Distribution</h2>
+                    </div>
+                    <div class="card__body">
+                        <canvas id="chart-password-strength" height="240"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== PAGE: SYSTEM INTEGRATION ===== -->
+        <section class="page" id="page-integration">
+            <header class="page__header">
+                <div>
+                    <h1 class="page__title">System Integration</h1>
+                    <p class="page__desc">OS adapter status, trust zone health, and architecture overview</p>
+                </div>
+            </header>
+
+            <div class="integration-grid">
+                <!-- Architecture Overview -->
+                <div class="card card--full" id="card-architecture">
+                    <div class="card__header">
+                        <h2 class="card__title">Aegis Architecture — Trust Zones</h2>
+                    </div>
+                    <div class="card__body">
+                        <div class="arch-diagram" id="arch-diagram">
+                            <!-- Built by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- OS Adapter Cards -->
+                <div class="card" id="card-os-linux">
+                    <div class="card__header">
+                        <h2 class="card__title">Linux PAM</h2>
+                        <span class="status-dot status-dot--online" id="linux-status" title="Online"></span>
+                    </div>
+                    <div class="card__body">
+                        <div class="os-card-details">
+                            <div class="os-card__row"><span class="os-card__label">Module</span><span class="os-card__value mono">pam_aegis.so</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Transport</span><span class="os-card__value">Unix Domain Socket</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Hosts</span><span class="os-card__value" id="linux-host-count">48</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Auth/hr</span><span class="os-card__value" id="linux-auth-rate">1,240</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Offline Cache</span><span class="os-card__value">TPM-bound, 24h TTL</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Fail Mode</span><span class="os-card__value">Fail-open (fallback)</span></div>
+                        </div>
+                        <div class="os-card__gauge">
+                            <div class="gauge" id="gauge-linux">
+                                <div class="gauge__fill" style="--pct: 98"></div>
+                                <span class="gauge__label">98% uptime</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" id="card-os-windows">
+                    <div class="card__header">
+                        <h2 class="card__title">Windows Credential Provider</h2>
+                        <span class="status-dot status-dot--online" id="windows-status" title="Online"></span>
+                    </div>
+                    <div class="card__body">
+                        <div class="os-card-details">
+                            <div class="os-card__row"><span class="os-card__label">Module</span><span class="os-card__value mono">AegisProvider.dll</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Transport</span><span class="os-card__value">Named Pipe (IPC)</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Hosts</span><span class="os-card__value" id="win-host-count">312</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Auth/hr</span><span class="os-card__value" id="win-auth-rate">4,870</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Offline Cache</span><span class="os-card__value">TPM-bound, 24h TTL</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Fail Mode</span><span class="os-card__value">Fail-secure (deny)</span></div>
+                        </div>
+                        <div class="os-card__gauge">
+                            <div class="gauge" id="gauge-windows">
+                                <div class="gauge__fill" style="--pct: 99.5"></div>
+                                <span class="gauge__label">99.5% uptime</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" id="card-os-macos">
+                    <div class="card__header">
+                        <h2 class="card__title">macOS Auth Plugin</h2>
+                        <span class="status-dot status-dot--warning" id="macos-status" title="Degraded"></span>
+                    </div>
+                    <div class="card__body">
+                        <div class="os-card-details">
+                            <div class="os-card__row"><span class="os-card__label">Module</span><span class="os-card__value mono">AegisAuth.bundle</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Transport</span><span class="os-card__value">Unix Domain Socket</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Hosts</span><span class="os-card__value" id="mac-host-count">87</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Auth/hr</span><span class="os-card__value" id="mac-auth-rate">620</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Offline Cache</span><span class="os-card__value">Keychain-bound, 24h TTL</span></div>
+                            <div class="os-card__row"><span class="os-card__label">Fail Mode</span><span class="os-card__value">Fail-closed (deny)</span></div>
+                        </div>
+                        <div class="os-card__gauge">
+                            <div class="gauge gauge--warning" id="gauge-macos">
+                                <div class="gauge__fill" style="--pct: 91.2"></div>
+                                <span class="gauge__label">91.2% uptime</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Service Components -->
+                <div class="card card--wide" id="card-services-status">
+                    <div class="card__header">
+                        <h2 class="card__title">Core Service Components</h2>
+                    </div>
+                    <div class="card__body">
+                        <div class="services-grid" id="services-grid">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Session Token Lifecycle (admin-only) -->
+                <div class="card card--wide admin-only" id="card-token-lifecycle">
+                    <div class="card__header">
+                        <h2 class="card__title">Token Lifecycle Monitor</h2>
+                        <span class="badge badge--admin">Admin</span>
+                    </div>
+                    <div class="card__body">
+                        <div class="token-lifecycle" id="token-lifecycle">
+                            <div class="token-stage">
+                                <div class="token-stage__icon token-stage__icon--active">
+                                    <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+                                </div>
+                                <span class="token-stage__label">Login</span>
+                                <span class="token-stage__detail">Argon2id + MFA</span>
+                            </div>
+                            <div class="token-stage__arrow">→</div>
+                            <div class="token-stage">
+                                <div class="token-stage__icon token-stage__icon--active">
+                                    <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M18 8a6 6 0 01-7.743 5.743L10 14l-1 1-1 1H6v2H2v-4l4.257-4.257A6 6 0 1118 8zm-6-4a1 1 0 100 2 2 2 0 012 2 1 1 0 102 0 4 4 0 00-4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                                <span class="token-stage__label">JWT Issued</span>
+                                <span class="token-stage__detail">Ed25519 signed, 15m TTL</span>
+                            </div>
+                            <div class="token-stage__arrow">→</div>
+                            <div class="token-stage">
+                                <div class="token-stage__icon token-stage__icon--active">
+                                    <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/></svg>
+                                </div>
+                                <span class="token-stage__label">Refresh Rotation</span>
+                                <span class="token-stage__detail">Atomic swap, replay detect</span>
+                            </div>
+                            <div class="token-stage__arrow">→</div>
+                            <div class="token-stage">
+                                <div class="token-stage__icon">
+                                    <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
+                                </div>
+                                <span class="token-stage__label">Revocation</span>
+                                <span class="token-stage__detail">Logout / Family revoke</span>
+                            </div>
+                        </div>
+                        <div class="token-stats" id="token-stats">
+                            <div class="token-stat">
+                                <span class="token-stat__value" id="stat-jwt-issued">8,421</span>
+                                <span class="token-stat__label">JWTs Issued (1h)</span>
+                            </div>
+                            <div class="token-stat">
+                                <span class="token-stat__value" id="stat-refresh-count">2,103</span>
+                                <span class="token-stat__label">Refreshes (1h)</span>
+                            </div>
+                            <div class="token-stat">
+                                <span class="token-stat__value token-stat__value--warning" id="stat-replay-count">2</span>
+                                <span class="token-stat__label">Replay Detections (24h)</span>
+                            </div>
+                            <div class="token-stat">
+                                <span class="token-stat__value" id="stat-revoked-count">147</span>
+                                <span class="token-stat__label">Sessions Revoked (24h)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== PAGE: AUDIT LOGS ===== -->
+        <section class="page" id="page-logs">
+            <header class="page__header">
+                <div>
+                    <h1 class="page__title">Audit Logs</h1>
+                    <p class="page__desc">Immutable, hash-chained authentication event log</p>
+                </div>
+            </header>
+
+            <!-- Log Filters -->
+            <div class="log-filters" id="log-filters">
+                <div class="filter-group">
+                    <label class="filter-label" for="filter-severity">Severity</label>
+                    <select class="filter-select" id="filter-severity">
+                        <option value="all">All</option>
+                        <option value="critical">Critical</option>
+                        <option value="warning">Warning</option>
+                        <option value="info">Info</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label" for="filter-event-type">Event Type</label>
+                    <select class="filter-select" id="filter-event-type">
+                        <option value="all">All Events</option>
+                        <option value="auth.success">auth.success</option>
+                        <option value="auth.failure">auth.failure</option>
+                        <option value="auth.lockout">auth.lockout</option>
+                        <option value="mfa.enroll">mfa.enroll</option>
+                        <option value="mfa.verify_fail">mfa.verify_fail</option>
+                        <option value="session.create">session.create</option>
+                        <option value="session.revoke">session.revoke</option>
+                        <option value="token.refresh">token.refresh</option>
+                        <option value="token.replay">token.replay</option>
+                        <option value="policy.change">policy.change</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label" for="filter-search">Search</label>
+                    <input type="text" class="filter-input" id="filter-search" placeholder="User, IP, event ID…">
+                </div>
+                <button class="btn btn--secondary" id="btn-export-logs">Export CSV</button>
+            </div>
+
+            <!-- Log Table -->
+            <div class="card card--full" id="card-log-table">
+                <div class="card__body">
+                    <div class="log-table-wrap">
+                        <table class="log-table" id="log-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Severity</th>
+                                    <th>Event</th>
+                                    <th>User</th>
+                                    <th>Source IP</th>
+                                    <th>Detail</th>
+                                    <th>Correlation ID</th>
+                                </tr>
+                            </thead>
+                            <tbody id="log-tbody">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="log-pagination" id="log-pagination">
+                        <span class="log-pagination__info" id="log-count">Showing 1-50 of 2,847</span>
+                        <div class="log-pagination__btns">
+                            <button class="btn btn--sm" id="btn-log-prev" disabled>← Prev</button>
+                            <button class="btn btn--sm" id="btn-log-next">Next →</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===== SIMULATION PANEL (Demo Mode) ===== -->
+    <div class="sim-panel" id="sim-panel">
+        <button class="sim-panel__toggle" id="sim-toggle" title="Toggle Simulation Panel" aria-label="Toggle simulation panel">
+            <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
+            <span>Simulate</span>
+        </button>
+        <div class="sim-panel__body" id="sim-body">
+            <div class="sim-panel__title">Live Simulation</div>
+            <button class="sim-btn sim-btn--critical" id="sim-brute-force" title="Simulate rapid login failures from a single IP">
+                <span class="sim-btn__icon">💥</span>
+                <span class="sim-btn__text">Brute Force Attack</span>
+            </button>
+            <button class="sim-btn sim-btn--warning" id="sim-admin-access" title="Simulate admin login with MFA and privilege escalation">
+                <span class="sim-btn__icon">🔑</span>
+                <span class="sim-btn__text">Admin Access</span>
+            </button>
+            <button class="sim-btn sim-btn--info" id="sim-failed-burst" title="Simulate several users failing login from different IPs">
+                <span class="sim-btn__icon">⚡</span>
+                <span class="sim-btn__text">Failed Login Burst</span>
+            </button>
+            <div class="sim-panel__status" id="sim-status"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

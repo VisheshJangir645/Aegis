@@ -1,0 +1,15 @@
+# Aegis Authentication Framework — Python Dependencies
+# =====================================================
+# Pin versions to prevent supply-chain attacks.
+# In production, verify hashes with: pip install --require-hashes -r requirements.txt
+
+fastapi>=0.103.0
+uvicorn>=0.23.2
+argon2-cffi>=23.1.0
+pyotp>=2.9.0
+pydantic>=2.3.0
+webauthn>=2.0.0
+PyJWT[crypto]>=2.8.0       # JWT encoding/decoding with EdDSA support
+cryptography>=41.0.0        # Ed25519 key generation for JWT signing
+hvac>=2.1.0                 # HashiCorp Vault client (pepper retrieval)
+websockets>=12.0             # WebSocket support for real-time dashboard
