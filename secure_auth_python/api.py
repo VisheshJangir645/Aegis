@@ -15,6 +15,7 @@ Security Decisions:
 """
 
 import asyncio
+import collections
 import secrets
 import time
 import threading
@@ -139,7 +140,8 @@ class LoginPayload(BaseModel):
 # FIX VULN-08: Applied to ALL endpoints, not just login.
 # =============================================================================
 _rate_lock = threading.Lock()
-_ip_limits: dict[str, list[float]] = {}
+_ip_limits: dict[str, collections.deque] = {}
+_last_rate_cleanup = time.time()
 
 # Per-endpoint rate limit configuration
 RATE_LIMITS = {
@@ -152,7 +154,12 @@ RATE_LIMITS = {
 
 def _rate_limit(request: Request, endpoint: str = "default"):
     """
-    Thread-safe sliding window rate limiter.
+    Thread-safe sliding window rate limiter using deque for O(1) operations.
+
+    PERFORMANCE: Replaced list comprehension pruning (O(n) on every request)
+    with deque.popleft() which is O(1) amortized. This matters under high
+    concurrency: at 1000 req/s, the old list rebuild was creating ~60K
+    temporary list objects per minute per endpoint.
 
     SECURITY: Keyed by IP + endpoint to prevent cross-endpoint interference.
     In production, replace with Redis-backed distributed rate limiting
@@ -171,23 +178,48 @@ def _rate_limit(request: Request, endpoint: str = "default"):
 
     with _rate_lock:
         if key not in _ip_limits:
-            _ip_limits[key] = []
-        # Prune expired timestamps
-        _ip_limits[key] = [t for t in _ip_limits[key] if now - t < window]
+            _ip_limits[key] = collections.deque()
 
-        # FIX NEW-08: Remove empty keys to prevent memory leak
-        # from accumulating millions of unique IP:endpoint entries.
-        if not _ip_limits[key]:
+        dq = _ip_limits[key]
+
+        # Prune expired timestamps from the left (oldest first) — O(k) where k = expired
+        while dq and now - dq[0] >= window:
+            dq.popleft()
+
+        # Clean up empty keys to prevent memory leak from unique IP:endpoint entries
+        if not dq:
             del _ip_limits[key]
+            _maybe_cleanup_stale_entries(now)
             return  # No entries in window = not rate limited
 
-        if len(_ip_limits[key]) >= max_req:
+        if len(dq) >= max_req:
             raise HTTPException(
                 status_code=429,
                 detail="Too many requests. Please try again later.",
                 headers={"Retry-After": str(window)},
             )
-        _ip_limits[key].append(now)
+        dq.append(now)
+
+        # Periodic full cleanup every 5 minutes to reclaim memory from stale entries
+        _maybe_cleanup_stale_entries(now)
+
+
+def _maybe_cleanup_stale_entries(now: float):
+    """
+    Periodically purge empty deques from the rate limiter registry.
+
+    PERFORMANCE: Without periodic cleanup, _ip_limits accumulates empty deques
+    from IPs that made a single request hours ago. On a public-facing API,
+    this can grow to millions of entries over days. This cleanup runs every
+    5 minutes and is O(n) in the number of tracked IPs.
+    """
+    global _last_rate_cleanup
+    if now - _last_rate_cleanup < 300:  # 5 minutes
+        return
+    _last_rate_cleanup = now
+    stale_keys = [k for k, dq in _ip_limits.items() if not dq]
+    for k in stale_keys:
+        del _ip_limits[k]
 
 
 # =============================================================================
