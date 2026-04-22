@@ -23,6 +23,7 @@ SECURITY:
 """
 
 import asyncio
+import collections
 import threading
 import time
 from datetime import datetime, timezone
@@ -80,9 +81,18 @@ class EventBus:
         self._hourly_success = [0] * 24
         self._hourly_failed = [0] * 24
 
-        # Recent events buffer for initial load (new WS connections get last N)
-        self._recent_events: list[dict] = []
-        self._max_recent = 200
+        # PERFORMANCE: Use deque with maxlen for O(1) bounded buffer.
+        # The old list implementation used slicing (self._recent[-N:])
+        # which creates a new list copy on every overflow. Deque with maxlen
+        # automatically discards the oldest entry in O(1) when full.
+        self._recent_events: collections.deque = collections.deque(maxlen=200)
+
+        # Performance metrics for monitoring subscriber health
+        self._metrics = {
+            "total_events_emitted": 0,
+            "total_events_dropped": 0,
+            "peak_subscribers": 0,
+        }
 
     def set_loop(self, loop: asyncio.AbstractEventLoop):
         """Register the asyncio event loop (called once at startup)."""
@@ -98,6 +108,10 @@ class EventBus:
             sid = self._sub_id_counter
             q = asyncio.Queue(maxsize=self._max_queue_size)
             self._subscribers[sid] = q
+            # Track peak subscriber count for capacity planning
+            current = len(self._subscribers)
+            if current > self._metrics["peak_subscribers"]:
+                self._metrics["peak_subscribers"] = current
         return sid, q
 
     def unsubscribe(self, sid: int):
@@ -126,11 +140,10 @@ class EventBus:
         # Update internal counters
         self._update_counters(event_type, data)
 
-        # Buffer for late-joining subscribers
+        # Buffer for late-joining subscribers (deque auto-evicts oldest when full)
         with self._lock:
             self._recent_events.append(event)
-            if len(self._recent_events) > self._max_recent:
-                self._recent_events = self._recent_events[-self._max_recent:]
+            self._metrics["total_events_emitted"] += 1
 
         # Fan out to all subscriber queues
         if self._loop and self._loop.is_running():
@@ -148,7 +161,7 @@ class EventBus:
                         q.get_nowait()
                         q.put_nowait(event)
                     except (asyncio.QueueEmpty, asyncio.QueueFull):
-                        pass
+                        self._metrics["total_events_dropped"] += 1
 
     def _update_counters(self, event_type: str, data: dict):
         """Update rolling KPI counters based on event type."""
@@ -188,7 +201,8 @@ class EventBus:
             hourly_success = list(self._hourly_success)
             hourly_failed = list(self._hourly_failed)
         with self._lock:
-            recent = list(self._recent_events[-50:])
+            # Slice the last 50 from the deque — O(1) deque iteration
+            recent = list(self._recent_events)[-50:]
 
         return {
             "type": "snapshot",
@@ -207,7 +221,26 @@ class EventBus:
     def get_recent_events(self, limit: int = 50) -> list[dict]:
         """Return the most recent N events for initial log table population."""
         with self._lock:
-            return list(self._recent_events[-limit:])
+            return list(self._recent_events)[-limit:]
+
+    def get_metrics(self) -> dict:
+        """
+        Return internal performance metrics for monitoring.
+
+        PERFORMANCE: These metrics help identify:
+          - Event throughput (total_events_emitted)
+          - Slow consumers (total_events_dropped > 0 indicates backpressure)
+          - Capacity needs (peak_subscribers for connection pool sizing)
+          - Current subscriber count for health checks
+        """
+        with self._lock:
+            current_subs = len(self._subscribers)
+            buffer_size = len(self._recent_events)
+        return {
+            **self._metrics,
+            "current_subscribers": current_subs,
+            "buffer_utilization": buffer_size,
+        }
 
 
 # ---------------------------------------------------------------------------

@@ -229,3 +229,18 @@ async def get_logs(
         "per_page": per_page,
         "events": page_events,
     }
+
+
+@router.get("/api/dashboard/metrics")
+async def get_metrics():
+    """
+    Internal performance metrics for the event bus.
+
+    PERFORMANCE: Exposes throughput, backpressure, and capacity metrics
+    for operational monitoring (Prometheus scrubbing, Grafana dashboards).
+    Helps identify slow WebSocket consumers and capacity bottlenecks.
+
+    SECURITY: In production, this endpoint should be restricted to
+    internal monitoring services via network policy or auth middleware.
+    """
+    return bus.get_metrics()
