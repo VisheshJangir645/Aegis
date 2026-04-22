@@ -3,7 +3,7 @@ services:
     name: aegis-dashboard
     env: python
     buildCommand: "pip install -r secure_auth_python/requirements.txt"
-    startCommand: "cd secure_auth_python && uvicorn api:app --host 0.0.0.0 --port $PORT"
+    startCommand: "cd secure_auth_python && gunicorn -c gunicorn.conf.py api:app"
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.0
