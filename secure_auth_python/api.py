@@ -78,8 +78,49 @@ if _frontend_dir.exists():
 
 @app.on_event("startup")
 async def _startup():
-    """Register the asyncio event loop with the event bus on server start."""
+    """Register the asyncio event loop with the event bus and start background tasks."""
     bus.set_loop(asyncio.get_running_loop())
+    # Start periodic cleanup of in-memory stores to prevent unbounded growth
+    asyncio.create_task(_periodic_cleanup())
+
+
+@app.on_event("shutdown")
+async def _shutdown():
+    """Graceful shutdown: log final metrics for post-mortem analysis."""
+    with _rate_lock:
+        rate_keys = len(_ip_limits)
+    with _bf_lock:
+        bf_keys = len(_bruteforce_tracker)
+    print(f"[SHUTDOWN] Rate limiter entries: {rate_keys}, BF tracker entries: {bf_keys}")
+
+
+async def _periodic_cleanup():
+    """
+    Background task that purges expired entries from in-memory stores.
+
+    PERFORMANCE: Without periodic cleanup, the brute-force tracker and
+    rate limiter accumulate stale entries from IPs that have gone inactive.
+    On a public API receiving traffic from thousands of unique IPs per hour,
+    this can grow to consume hundreds of MB over days.
+
+    Runs every 60 seconds. Each cycle is O(n) in tracked IPs but the constant
+    is very small (dict key iteration + comparison).
+    """
+    while True:
+        await asyncio.sleep(60)
+        now = time.time()
+
+        # Clean brute-force tracker
+        with _bf_lock:
+            stale_ips = []
+            for ip, dq in _bruteforce_tracker.items():
+                # Prune expired timestamps
+                while dq and now - dq[0] >= BRUTEFORCE_WINDOW_SEC:
+                    dq.popleft()
+                if not dq:
+                    stale_ips.append(ip)
+            for ip in stale_ips:
+                del _bruteforce_tracker[ip]
 
 
 # =============================================================================
@@ -496,7 +537,7 @@ def enroll_mfa(request: Request):
 # =============================================================================
 
 # In-memory tracker for brute force detection (IP → recent failure timestamps)
-_bruteforce_tracker: dict[str, list[float]] = {}
+_bruteforce_tracker: dict[str, collections.deque] = {}
 _bf_lock = threading.Lock()
 
 BRUTEFORCE_THRESHOLD = 5      # failures within window
@@ -629,13 +670,16 @@ def _check_and_emit_alert(ip: str, user: str = "", clear: bool = False):
             return
 
         if ip not in _bruteforce_tracker:
-            _bruteforce_tracker[ip] = []
+            _bruteforce_tracker[ip] = collections.deque()
 
-        # Prune expired entries
-        _bruteforce_tracker[ip] = [t for t in _bruteforce_tracker[ip] if now - t < BRUTEFORCE_WINDOW_SEC]
-        _bruteforce_tracker[ip].append(now)
+        dq = _bruteforce_tracker[ip]
 
-        count = len(_bruteforce_tracker[ip])
+        # Prune expired entries from left (oldest first) — O(k) where k = expired
+        while dq and now - dq[0] >= BRUTEFORCE_WINDOW_SEC:
+            dq.popleft()
+        dq.append(now)
+
+        count = len(dq)
 
     # Only emit alert once when threshold is crossed (not on every subsequent failure)
     if count == BRUTEFORCE_THRESHOLD:
