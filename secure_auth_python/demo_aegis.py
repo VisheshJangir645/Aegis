@@ -91,7 +91,8 @@ try:
     for i in range(5):
         res = requests.post(f"{BASE_URL}/api/auth/login", json={
             "username": "testuser",
-            "password": "Bad!Password!Guess!111"
+            "password": "Bad!Password!Guess!111",
+            "totp_code": "000000"
         })
         print(f"Bad attempt {i+1}: {res.status_code} {res.json()}")
     

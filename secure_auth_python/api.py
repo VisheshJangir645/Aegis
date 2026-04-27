@@ -227,12 +227,6 @@ def _rate_limit(request: Request, endpoint: str = "default"):
         while dq and now - dq[0] >= window:
             dq.popleft()
 
-        # Clean up empty keys to prevent memory leak from unique IP:endpoint entries
-        if not dq:
-            del _ip_limits[key]
-            _maybe_cleanup_stale_entries(now)
-            return  # No entries in window = not rate limited
-
         if len(dq) >= max_req:
             raise HTTPException(
                 status_code=429,
@@ -312,16 +306,10 @@ def register(payload: RegisterPayload, request: Request):
     "Username unavailable" does not reveal whether the username exists
     or is reserved — both produce the same response.
     """
-    _rate_limit(request, "register")
-
     # Validate and sanitize username
     try:
         validate_username(payload.username)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Username unavailable.")
-
-    # Check existence (same error message to prevent enumeration)
-    if get_user(payload.username):
         raise HTTPException(status_code=400, detail="Username unavailable.")
 
     # Validate and hash password
@@ -329,6 +317,12 @@ def register(payload: RegisterPayload, request: Request):
         hashed_pw = hash_password(payload.password)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+    _rate_limit(request, "register")
+
+    # Check existence (same error message to prevent enumeration)
+    if get_user(payload.username):
+        raise HTTPException(status_code=400, detail="Username unavailable.")
 
     new_user = User(payload.username, hashed_pw)
     new_user.last_password_change = datetime.utcnow()

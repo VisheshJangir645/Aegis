@@ -381,6 +381,8 @@ function renderDashboardChart() {
 
     if (state.charts.authTimeline) state.charts.authTimeline.destroy();
 
+    const baseOpts = chartDefaults();
+
     state.charts.authTimeline = new Chart(ctx, {
         type: 'line',
         data: {
@@ -408,7 +410,23 @@ function renderDashboardChart() {
                 },
             ],
         },
-        options: chartDefaults(),
+        options: {
+            ...baseOpts,
+            plugins: {
+                ...baseOpts.plugins,
+                legend: {
+                    ...baseOpts.plugins.legend,
+                    labels: {
+                        ...baseOpts.plugins.legend.labels,
+                        // Fix: force circle point style in legend so it doesn't render "0"
+                        // from the dataset's pointRadius: 0
+                        pointStyle: 'circle',
+                        usePointStyle: true,
+                        pointStyleWidth: 8,
+                    },
+                },
+            },
+        },
     });
 }
 
@@ -512,14 +530,42 @@ function addThreatFromEvent(msg) {
 }
 
 // ============================================================
-// AUTH FLOW PANEL — Animated step-through visualization
+// AUTH FLOW PANEL — Queued step-through visualization
 // ============================================================
+// Events are queued and played sequentially so rapid-fire events
+// (e.g. simulation bursts) don't trample each other's animations.
+// The last completed flow state is preserved on screen until a
+// new event arrives — no more premature reset to "Idle".
+
+const _flowQueue = [];
+let _flowAnimating = false;
 
 function animateAuthFlow(msg) {
+    _flowQueue.push(msg);
+    if (!_flowAnimating) {
+        _processFlowQueue();
+    }
+}
+
+function _processFlowQueue() {
+    if (_flowQueue.length === 0) {
+        _flowAnimating = false;
+        return;
+    }
+
+    _flowAnimating = true;
+    const msg = _flowQueue.shift();
+    const animDuration = _playFlowAnimation(msg);
+
+    // Wait for the current animation to finish, then process the next
+    setTimeout(() => _processFlowQueue(), animDuration + 100);
+}
+
+function _playFlowAnimation(msg) {
     const { type, data } = msg;
     const user = data?.user || 'unknown';
 
-    // Clear any pending reset timer
+    // Clear any pending idle reset timer
     if (state.flowResetTimer) {
         clearTimeout(state.flowResetTimer);
         state.flowResetTimer = null;
@@ -549,12 +595,14 @@ function animateAuthFlow(msg) {
     // Step 1: Request always lights up immediately
     _setStep('flow-step-request', 'flow-active');
 
+    let totalDuration = 300; // Default minimum animation time
+
     if (type === 'auth.failure' || type === 'auth.lockout') {
-        // Failed at password stage
+        totalDuration = 600;
         setTimeout(() => {
             _setConn('flow-conn-1', 'flow-conn-fail');
             _setStep('flow-step-password', 'flow-fail');
-        }, 200);
+        }, 150);
         setTimeout(() => {
             _setConn('flow-conn-3', 'flow-conn-fail');
             _setStep('flow-step-mfa', 'flow-skipped');
@@ -565,14 +613,14 @@ function animateAuthFlow(msg) {
                     : `✗ Authentication failed for ${user}`;
                 detail.className = 'flow-detail flow-detail--fail';
             }
-        }, 500);
+        }, 400);
 
     } else if (type === 'mfa.challenge') {
-        // Reached MFA stage, waiting
+        totalDuration = 600;
         setTimeout(() => {
             _setConn('flow-conn-1', 'flow-conn-active');
             _setStep('flow-step-password', 'flow-success');
-        }, 200);
+        }, 150);
         setTimeout(() => {
             _setConn('flow-conn-2', 'flow-conn-active');
             _setStep('flow-step-mfa', 'flow-active');
@@ -580,18 +628,19 @@ function animateAuthFlow(msg) {
                 detail.textContent = `🔑 MFA challenge issued to ${user}`;
                 detail.className = 'flow-detail';
             }
-        }, 500);
+        }, 400);
 
     } else if (type === 'auth.success') {
+        totalDuration = 800;
         const hasMfa = data?.mfa_enabled || data?.factor?.includes('totp') || data?.factor?.includes('backup');
         setTimeout(() => {
             _setConn('flow-conn-1', 'flow-conn-success');
             _setStep('flow-step-password', 'flow-success');
-        }, 200);
+        }, 150);
         setTimeout(() => {
             _setConn('flow-conn-2', 'flow-conn-success');
             _setStep('flow-step-mfa', hasMfa ? 'flow-success' : 'flow-skipped');
-        }, 450);
+        }, 400);
         setTimeout(() => {
             _setConn('flow-conn-3', 'flow-conn-success');
             _setStep('flow-step-result', 'flow-success');
@@ -599,10 +648,27 @@ function animateAuthFlow(msg) {
                 detail.textContent = `✓ ${user} authenticated (${data?.factor || 'password'})`;
                 detail.className = 'flow-detail flow-detail--success';
             }
-        }, 700);
+        }, 650);
 
     } else if (type === 'token.replay') {
-        // Critical security event
+        totalDuration = 500;
+        setTimeout(() => {
+            _setConn('flow-conn-1', 'flow-conn-fail');
+            _setStep('flow-step-password', 'flow-fail');
+        }, 120);
+        setTimeout(() => {
+            _setConn('flow-conn-2', 'flow-conn-fail');
+            _setStep('flow-step-mfa', 'flow-fail');
+            _setConn('flow-conn-3', 'flow-conn-fail');
+            _setStep('flow-step-result', 'flow-fail');
+            if (detail) {
+                detail.textContent = `🚨 TOKEN REPLAY detected — ${user}`;
+                detail.className = 'flow-detail flow-detail--fail';
+            }
+        }, 300);
+
+    } else if (type === 'privilege_escalation') {
+        totalDuration = 600;
         setTimeout(() => {
             _setConn('flow-conn-1', 'flow-conn-fail');
             _setStep('flow-step-password', 'flow-fail');
@@ -613,42 +679,40 @@ function animateAuthFlow(msg) {
             _setConn('flow-conn-3', 'flow-conn-fail');
             _setStep('flow-step-result', 'flow-fail');
             if (detail) {
-                detail.textContent = `🚨 TOKEN REPLAY detected — ${user}`;
+                detail.textContent = `⚡ Privilege escalation — ${user}`;
                 detail.className = 'flow-detail flow-detail--fail';
             }
-        }, 350);
+        }, 400);
+
+    } else if (type === 'alert') {
+        totalDuration = 500;
+        setTimeout(() => {
+            _setConn('flow-conn-1', 'flow-conn-fail');
+            _setStep('flow-step-password', 'flow-fail');
+            _setConn('flow-conn-2', 'flow-conn-fail');
+            _setStep('flow-step-mfa', 'flow-fail');
+            _setConn('flow-conn-3', 'flow-conn-fail');
+            _setStep('flow-step-result', 'flow-fail');
+            if (detail) {
+                detail.textContent = `🚨 ${data?.message || 'Security alert'}`;
+                detail.className = 'flow-detail flow-detail--fail';
+            }
+        }, 200);
 
     } else {
         // Generic event (session.create, mfa.enroll, etc.)
+        totalDuration = 400;
         setTimeout(() => {
             _setConn('flow-conn-1', 'flow-conn-active');
             _setStep('flow-step-password', 'flow-active');
-        }, 200);
-        if (detail) {
-            detail.textContent = `${type} — ${user}`;
-            detail.className = 'flow-detail';
-        }
+            if (detail) {
+                detail.textContent = `${type} — ${user}`;
+                detail.className = 'flow-detail';
+            }
+        }, 150);
     }
 
-    // Auto-reset after 6 seconds of inactivity
-    state.flowResetTimer = setTimeout(() => {
-        steps.forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.className = 'flow-step';
-        });
-        conns.forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.className = 'flow-connector';
-        });
-        if (badge) {
-            badge.textContent = 'Idle';
-            badge.className = 'flow-user-badge';
-        }
-        if (detail) {
-            detail.textContent = 'Waiting for authentication events…';
-            detail.className = 'flow-detail';
-        }
-    }, 6000);
+    return totalDuration;
 }
 
 function _setStep(id, cls) {
@@ -975,8 +1039,8 @@ function renderPostureScore() {
 
     // Change ring color based on score
     const ringColor = score >= 80 ? getCSS('--color-secure')
-                    : score >= 50 ? getCSS('--color-warning')
-                    : getCSS('--color-critical');
+        : score >= 50 ? getCSS('--color-warning')
+            : getCSS('--color-critical');
     fill.setAttribute('stroke', ringColor);
 
     setTimeout(() => {
